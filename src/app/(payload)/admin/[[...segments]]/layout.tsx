@@ -1,0 +1,24 @@
+import { RootLayout } from '@payloadcms/next/layouts'
+import { handleServerFunctions } from '../serverFunctions'
+import { importMap } from '../importMap.js'
+import React from 'react'
+
+import '@payloadcms/ui/styles.css'
+
+type Args = {
+  children: React.ReactNode
+}
+
+const configPromise = import('@payload-config').then((m) => m.default)
+
+const Layout = ({ children }: Args) => (
+  <RootLayout
+    config={configPromise}
+    importMap={importMap}
+    serverFunction={handleServerFunctions}
+  >
+    {children}
+  </RootLayout>
+)
+
+export default Layout

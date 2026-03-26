@@ -1,0 +1,121 @@
+/** @type {import('tailwindcss').Config} */
+module.exports = {
+  content: [
+    './src/pages/**/*.{js,ts,jsx,tsx,mdx}',
+    './src/components/**/*.{js,ts,jsx,tsx,mdx}',
+    './src/app/**/*.{js,ts,jsx,tsx,mdx}',
+  ],
+  theme: {
+    extend: {
+      fontFamily: {
+        sans: ['var(--font-inter)', 'system-ui', 'sans-serif'],
+        display: ['var(--font-playfair)', 'Georgia', 'serif'],
+        mono: ['var(--font-mono)', 'monospace'],
+      },
+      colors: {
+        brand: {
+          50: '#f0fdf4',
+          100: '#dcfce7',
+          200: '#bbf7d0',
+          300: '#86efac',
+          400: '#4ade80',
+          500: '#22c55e',
+          600: '#16a34a',
+          700: '#15803d',
+          800: '#166534',
+          900: '#14532d',
+          950: '#052e16',
+        },
+        warm: {
+          50: '#fefce8',
+          100: '#fef9c3',
+          200: '#fef08a',
+          300: '#fde047',
+          400: '#facc15',
+          500: '#eab308',
+          600: '#ca8a04',
+          700: '#a16207',
+          800: '#854d0e',
+          900: '#713f12',
+        },
+        stone: {
+          50: '#fafaf9',
+          100: '#f5f5f4',
+          200: '#e7e5e4',
+          300: '#d6d3d1',
+          400: '#a8a29e',
+          500: '#78716c',
+          600: '#57534e',
+          700: '#44403c',
+          800: '#292524',
+          900: '#1c1917',
+          950: '#0c0a09',
+        },
+      },
+      spacing: {
+        '18': '4.5rem',
+        '88': '22rem',
+        '128': '32rem',
+      },
+      maxWidth: {
+        '8xl': '88rem',
+        '9xl': '96rem',
+      },
+      typography: (theme: (arg: string) => string) => ({
+        DEFAULT: {
+          css: {
+            '--tw-prose-body': theme('colors.stone.700'),
+            '--tw-prose-headings': theme('colors.stone.900'),
+            '--tw-prose-lead': theme('colors.stone.600'),
+            '--tw-prose-links': theme('colors.brand.700'),
+            '--tw-prose-bold': theme('colors.stone.900'),
+            '--tw-prose-counters': theme('colors.stone.500'),
+            '--tw-prose-bullets': theme('colors.brand.400'),
+            '--tw-prose-hr': theme('colors.stone.200'),
+            '--tw-prose-quotes': theme('colors.stone.900'),
+            '--tw-prose-quote-borders': theme('colors.brand.300'),
+            '--tw-prose-captions': theme('colors.stone.500'),
+            '--tw-prose-code': theme('colors.stone.900'),
+            '--tw-prose-pre-code': theme('colors.stone.100'),
+            '--tw-prose-pre-bg': theme('colors.stone.800'),
+            '--tw-prose-th-borders': theme('colors.stone.300'),
+            '--tw-prose-td-borders': theme('colors.stone.200'),
+            maxWidth: 'none',
+            a: {
+              fontWeight: '500',
+              textDecoration: 'underline',
+              textDecorationColor: theme('colors.brand.300'),
+              '&:hover': {
+                color: theme('colors.brand.800'),
+                textDecorationColor: theme('colors.brand.600'),
+              },
+            },
+            h1: { fontFamily: theme('fontFamily.display').join(', ') },
+            h2: { fontFamily: theme('fontFamily.display').join(', ') },
+            h3: { fontFamily: theme('fontFamily.display').join(', ') },
+          },
+        },
+      }),
+      animation: {
+        'fade-in': 'fade-in 0.5s ease-out',
+        'slide-up': 'slide-up 0.5s ease-out',
+        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+      },
+      keyframes: {
+        'fade-in': {
+          '0%': { opacity: '0' },
+          '100%': { opacity: '1' },
+        },
+        'slide-up': {
+          '0%': { opacity: '0', transform: 'translateY(1rem)' },
+          '100%': { opacity: '1', transform: 'translateY(0)' },
+        },
+      },
+    },
+  },
+  plugins: [
+    require('@tailwindcss/typography'),
+    require('@tailwindcss/forms'),
+    require('@tailwindcss/aspect-ratio'),
+  ],
+}
