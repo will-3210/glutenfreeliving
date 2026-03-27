@@ -1,7 +1,7 @@
 import { cn } from '@/lib/utils'
 
 type Node = {
-  type: string
+  type?: string
   text?: string
   bold?: boolean
   italic?: boolean
@@ -14,6 +14,10 @@ type Node = {
   fields?: { linkType?: string; url?: string; newTab?: boolean }
   relationTo?: string
   value?: { url?: string; alt?: string }
+  format?: number | string
+  direction?: string
+  indent?: number
+  version?: number
 }
 
 type Props = {
@@ -22,7 +26,9 @@ type Props = {
 }
 
 function RenderNode({ node }: { node: Node }): React.ReactElement | null {
-  if (node.type === 'text') {
+  // Text node — either explicit type='text' or has a text property (our import format)
+  if (node.type === 'text' || (node.text !== undefined && !node.children)) {
+    if (!node.text) return <>{''}</>
     let el: React.ReactElement = <>{node.text}</>
     if (node.bold) el = <strong>{el}</strong>
     if (node.italic) el = <em>{el}</em>
@@ -54,7 +60,7 @@ function RenderNode({ node }: { node: Node }): React.ReactElement | null {
     case 'quote':
       return <blockquote>{children}</blockquote>
     case 'link': {
-      const href = node.fields?.url || node.fields?.url || '#'
+      const href = node.fields?.url || '#'
       const newTab = node.fields?.newTab
       return (
         <a
@@ -81,13 +87,16 @@ function RenderNode({ node }: { node: Node }): React.ReactElement | null {
     case 'horizontalrule':
       return <hr />
     default:
-      if (children) return <div>{children}</div>
+      // Fallback: if it has children, render them wrapped in a div
+      if (children?.length) return <div>{children}</div>
+      // If it has a text property we haven't handled yet, render it
+      if (node.text) return <>{node.text}</>
       return null
   }
 }
 
 export default function RichText({ content, className }: Props) {
-  if (!content?.root?.children) return null
+  if (!content?.root?.children?.length) return null
 
   return (
     <div className={cn('rich-text prose max-w-none', className)}>
