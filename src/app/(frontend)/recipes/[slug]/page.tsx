@@ -66,6 +66,11 @@ export default async function RecipePage({ params }: Props) {
       ? (recipe.author as Record<string, unknown>)?.name as string
       : null
 
+  const authorSlug =
+    typeof recipe.author === 'object'
+      ? (recipe.author as Record<string, unknown>)?.slug as string
+      : null
+
   const imageUrl =
     typeof recipe.featuredImage === 'object'
       ? (recipe.featuredImage as Record<string, unknown>)?.url as string
@@ -83,19 +88,42 @@ export default async function RecipePage({ params }: Props) {
 
   const totalTime = recipe.totalTime || (recipe.prepTime || 0) + (recipe.cookTime || 0)
 
+  // Determine if this is a proper recipe (has ingredients/instructions) or an article-style post
+  const hasIngredients = Array.isArray(recipe.ingredients) && recipe.ingredients.length > 0
+  const hasInstructions = Array.isArray(recipe.instructions) && recipe.instructions.length > 0
+  const hasRecipeMeta = recipe.prepTime || recipe.cookTime || hasIngredients || hasInstructions
+  const isProperRecipe = hasIngredients || hasInstructions
+
+  // Get content paragraphs, filtering out ones that duplicate the description
+  const contentChildren = (recipe.content as any)?.root?.children || []
+  const descriptionText = recipe.description?.trim().toLowerCase().slice(0, 80) || ''
+  const filteredContent = {
+    root: {
+      ...(recipe.content as any)?.root,
+      children: contentChildren.filter((node: any) => {
+        // Filter out paragraphs that are identical or very similar to the description
+        const nodeText = node.children?.[0]?.text?.trim().toLowerCase().slice(0, 80) || ''
+        return nodeText && nodeText !== descriptionText
+      })
+    }
+  }
+  const hasContent = filteredContent.root.children.length > 0
+
   const jsonLd = {
     '@context': 'https://schema.org',
-    '@type': 'Recipe',
+    '@type': isProperRecipe ? 'Recipe' : 'Article',
     name: recipe.title,
     description: recipe.description,
     image: imageUrl,
     author: { '@type': 'Person', name: authorName },
     datePublished: recipe.publishedAt,
-    prepTime: recipe.prepTime ? `PT${recipe.prepTime}M` : undefined,
-    cookTime: recipe.cookTime ? `PT${recipe.cookTime}M` : undefined,
-    totalTime: totalTime ? `PT${totalTime}M` : undefined,
-    recipeYield: recipe.servings ? `${recipe.servings} servings` : undefined,
-    recipeCategory: categoryName,
+    ...(isProperRecipe ? {
+      prepTime: recipe.prepTime ? `PT${recipe.prepTime}M` : undefined,
+      cookTime: recipe.cookTime ? `PT${recipe.cookTime}M` : undefined,
+      totalTime: totalTime ? `PT${totalTime}M` : undefined,
+      recipeYield: recipe.servings ? `${recipe.servings} servings` : undefined,
+      recipeCategory: categoryName,
+    } : {}),
   }
 
   return (
@@ -111,9 +139,7 @@ export default async function RecipePage({ params }: Props) {
           {categoryName && categorySlug && (
             <>
               <span>/</span>
-              <Link href={`/recipes/category/${categorySlug}`} className="hover:text-stone-600">
-                {categoryName}
-              </Link>
+              <Link href={`/recipes/category/${categorySlug}`} className="hover:text-stone-600">{categoryName}</Link>
             </>
           )}
           <span>/</span>
@@ -142,10 +168,18 @@ export default async function RecipePage({ params }: Props) {
               )}
               <div className="flex flex-wrap items-center gap-4 text-sm text-stone-500 mb-5">
                 {authorName && (
-                  <span>By <strong className="text-stone-700">{authorName}</strong></span>
+                  <span>
+                    By{' '}
+                    {authorSlug ? (
+                      <Link href={`/authors/${authorSlug}`} className="font-semibold text-stone-700 hover:text-[var(--color-sage-700)]">
+                        {authorName}
+                      </Link>
+                    ) : (
+                      <strong className="text-stone-700">{authorName}</strong>
+                    )}
+                  </span>
                 )}
                 {recipe.publishedAt && <span>{formatDate(recipe.publishedAt)}</span>}
-                {/* Client component handles print/share */}
                 <RecipeActions title={recipe.title} />
               </div>
               {recipe.dietaryInfo && (
@@ -159,45 +193,49 @@ export default async function RecipePage({ params }: Props) {
               </div>
             )}
 
-            {/* Quick stats */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-10 p-5 bg-[var(--color-sage-50)] rounded-2xl">
-              {recipe.prepTime ? (
-                <div className="text-center">
-                  <Clock className="w-5 h-5 text-[var(--color-sage-500)] mx-auto mb-1" />
-                  <div className="text-xs text-stone-500 uppercase tracking-wide mb-0.5">Prep</div>
-                  <div className="font-semibold text-stone-900 text-sm">{formatTime(recipe.prepTime)}</div>
-                </div>
-              ) : null}
-              {recipe.cookTime ? (
-                <div className="text-center">
-                  <Clock3 className="w-5 h-5 text-[var(--color-sage-500)] mx-auto mb-1" />
-                  <div className="text-xs text-stone-500 uppercase tracking-wide mb-0.5">Cook</div>
-                  <div className="font-semibold text-stone-900 text-sm">{formatTime(recipe.cookTime)}</div>
-                </div>
-              ) : null}
-              {recipe.servings ? (
-                <div className="text-center">
-                  <Users className="w-5 h-5 text-[var(--color-sage-500)] mx-auto mb-1" />
-                  <div className="text-xs text-stone-500 uppercase tracking-wide mb-0.5">Serves</div>
-                  <div className="font-semibold text-stone-900 text-sm">{recipe.servings}</div>
-                </div>
-              ) : null}
-              {recipe.difficulty ? (
-                <div className="text-center">
-                  <ChefHat className="w-5 h-5 text-[var(--color-sage-500)] mx-auto mb-1" />
-                  <div className="text-xs text-stone-500 uppercase tracking-wide mb-0.5">Difficulty</div>
-                  <div className="font-semibold text-stone-900 text-sm capitalize">{recipe.difficulty}</div>
-                </div>
-              ) : null}
-            </div>
-
-            {recipe.content && (
-              <div className="mb-10">
-                <RichText content={recipe.content as never} />
+            {/* Only show recipe meta bar if there's actual recipe data */}
+            {hasRecipeMeta && (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-10 p-5 bg-[var(--color-sage-50)] rounded-2xl">
+                {recipe.prepTime ? (
+                  <div className="text-center">
+                    <Clock className="w-5 h-5 text-[var(--color-sage-500)] mx-auto mb-1" />
+                    <div className="text-xs text-stone-500 uppercase tracking-wide mb-0.5">Prep</div>
+                    <div className="font-semibold text-stone-900 text-sm">{formatTime(recipe.prepTime)}</div>
+                  </div>
+                ) : null}
+                {recipe.cookTime ? (
+                  <div className="text-center">
+                    <Clock3 className="w-5 h-5 text-[var(--color-sage-500)] mx-auto mb-1" />
+                    <div className="text-xs text-stone-500 uppercase tracking-wide mb-0.5">Cook</div>
+                    <div className="font-semibold text-stone-900 text-sm">{formatTime(recipe.cookTime)}</div>
+                  </div>
+                ) : null}
+                {recipe.servings ? (
+                  <div className="text-center">
+                    <Users className="w-5 h-5 text-[var(--color-sage-500)] mx-auto mb-1" />
+                    <div className="text-xs text-stone-500 uppercase tracking-wide mb-0.5">Serves</div>
+                    <div className="font-semibold text-stone-900 text-sm">{recipe.servings}</div>
+                  </div>
+                ) : null}
+                {recipe.difficulty ? (
+                  <div className="text-center">
+                    <ChefHat className="w-5 h-5 text-[var(--color-sage-500)] mx-auto mb-1" />
+                    <div className="text-xs text-stone-500 uppercase tracking-wide mb-0.5">Difficulty</div>
+                    <div className="font-semibold text-stone-900 text-sm capitalize">{recipe.difficulty}</div>
+                  </div>
+                ) : null}
               </div>
             )}
 
-            {Array.isArray(recipe.instructions) && recipe.instructions.length > 0 && (
+            {/* Main body content — deduplicated */}
+            {hasContent && (
+              <div className="mb-10 prose prose-stone prose-lg max-w-none leading-relaxed">
+                <RichText content={filteredContent as never} />
+              </div>
+            )}
+
+            {/* Instructions */}
+            {hasInstructions && (
               <section className="mb-12">
                 <h2 className="text-2xl font-bold text-stone-900 mb-6" style={{ fontFamily: 'var(--font-display)' }}>
                   Instructions
@@ -230,9 +268,10 @@ export default async function RecipePage({ params }: Props) {
             </section>
           </div>
 
+          {/* Sidebar — only show if there are ingredients or nutrition */}
           <aside className="lg:col-span-1">
             <div className="sticky top-24 space-y-8">
-              {Array.isArray(recipe.ingredients) && recipe.ingredients.length > 0 && (
+              {hasIngredients && (
                 <div className="border border-stone-200 rounded-2xl p-6">
                   <h2 className="text-xl font-bold text-stone-900 mb-5" style={{ fontFamily: 'var(--font-display)' }}>
                     Ingredients
@@ -240,14 +279,37 @@ export default async function RecipePage({ params }: Props) {
                   <IngredientList ingredients={recipe.ingredients as never} servings={recipe.servings || 4} />
                 </div>
               )}
-              {recipe.nutrition && (
+              {recipe.nutrition && Object.values(recipe.nutrition as Record<string, unknown>).some(Boolean) && (
                 <NutritionCard nutrition={recipe.nutrition as never} servings={recipe.servings} />
+              )}
+              {/* Related articles sidebar when no recipe data */}
+              {!isProperRecipe && relatedRecipes.length > 0 && (
+                <div>
+                  <h3 className="text-sm font-semibold uppercase tracking-widest text-stone-400 mb-4">Related</h3>
+                  <div className="space-y-4">
+                    {relatedRecipes.slice(0, 4).map((r) => (
+                      <Link
+                        key={r.id}
+                        href={`/recipes/${r.slug}`}
+                        className="block group"
+                      >
+                        <p className="text-sm font-medium text-stone-900 group-hover:text-[var(--color-sage-700)] leading-snug">
+                          {r.title}
+                        </p>
+                        {r.publishedAt && (
+                          <p className="text-xs text-stone-400 mt-0.5">{formatDate(r.publishedAt, 'MMM d, yyyy')}</p>
+                        )}
+                      </Link>
+                    ))}
+                  </div>
+                </div>
               )}
             </div>
           </aside>
         </div>
 
-        {relatedRecipes.length > 0 && (
+        {/* Related recipes grid — only for proper recipes */}
+        {isProperRecipe && relatedRecipes.length > 0 && (
           <section className="mt-16 border-t border-stone-100 pt-16">
             <h2 className="text-2xl font-bold text-stone-900 mb-8" style={{ fontFamily: 'var(--font-display)' }}>
               You Might Also Like
