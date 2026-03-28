@@ -12,12 +12,10 @@ type Node = {
   listType?: string
   url?: string
   fields?: { linkType?: string; url?: string; newTab?: boolean }
-  relationTo?: string
   value?: { url?: string; alt?: string }
-  format?: number | string
-  direction?: string
-  indent?: number
+  start?: number
   version?: number
+  format?: number | string
 }
 
 type Props = {
@@ -26,7 +24,7 @@ type Props = {
 }
 
 function RenderNode({ node }: { node: Node }): React.ReactElement | null {
-  // Text node — either explicit type='text' or has a text property (our import format)
+  // Text node — explicit type or has text without children
   if (node.type === 'text' || (node.text !== undefined && !node.children)) {
     if (!node.text) return <>{''}</>
     let el: React.ReactElement = <>{node.text}</>
@@ -44,52 +42,52 @@ function RenderNode({ node }: { node: Node }): React.ReactElement | null {
   switch (node.type) {
     case 'paragraph':
       return <p>{children}</p>
+
     case 'heading':
       switch (node.tag) {
         case 'h1': return <h1>{children}</h1>
         case 'h2': return <h2>{children}</h2>
         case 'h3': return <h3>{children}</h3>
         case 'h4': return <h4>{children}</h4>
-        default: return <h2>{children}</h2>
+        default:   return <h2>{children}</h2>
       }
+
     case 'list':
-      if (node.listType === 'number') return <ol>{children}</ol>
+      if (node.listType === 'number' || node.listType === 'ordered') {
+        return <ol>{children}</ol>
+      }
       return <ul>{children}</ul>
+
     case 'listitem':
       return <li>{children}</li>
+
     case 'quote':
+    case 'blockquote':
       return <blockquote>{children}</blockquote>
+
     case 'link': {
       const href = node.fields?.url || '#'
-      const newTab = node.fields?.newTab
       return (
-        <a
-          href={href}
-          target={newTab ? '_blank' : undefined}
-          rel={newTab ? 'noopener noreferrer' : undefined}
-        >
+        <a href={href} target={node.fields?.newTab ? '_blank' : undefined} rel={node.fields?.newTab ? 'noopener noreferrer' : undefined}>
           {children}
         </a>
       )
     }
+
     case 'upload':
       if (node.value?.url) {
         return (
           // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={node.value.url}
-            alt={node.value.alt || ''}
-            className="rounded-xl w-full my-4"
-          />
+          <img src={node.value.url} alt={node.value.alt || ''} className="rounded-xl w-full my-4" />
         )
       }
       return null
+
     case 'horizontalrule':
       return <hr />
+
     default:
-      // Fallback: if it has children, render them wrapped in a div
-      if (children?.length) return <div>{children}</div>
-      // If it has a text property we haven't handled yet, render it
+      if (children?.length) return <>{children}</>
       if (node.text) return <>{node.text}</>
       return null
   }
@@ -99,7 +97,20 @@ export default function RichText({ content, className }: Props) {
   if (!content?.root?.children?.length) return null
 
   return (
-    <div className={cn('rich-text prose max-w-none', className)}>
+    <div className={cn(
+      'rich-text prose prose-stone max-w-none',
+      'prose-headings:font-bold prose-headings:text-stone-900',
+      'prose-h2:text-2xl prose-h2:mt-8 prose-h2:mb-3',
+      'prose-h3:text-xl prose-h3:mt-6 prose-h3:mb-2',
+      'prose-p:text-stone-700 prose-p:leading-relaxed prose-p:my-3',
+      'prose-ul:my-4 prose-ul:pl-6 prose-li:my-1',
+      'prose-ol:my-4 prose-ol:pl-6',
+      'prose-li:text-stone-700',
+      'prose-blockquote:border-l-4 prose-blockquote:border-sage-300 prose-blockquote:pl-4 prose-blockquote:italic',
+      'prose-a:text-[var(--color-sage-700)] prose-a:underline',
+      'prose-hr:my-8',
+      className
+    )}>
       {content.root.children.map((node, i) => (
         <RenderNode key={i} node={node} />
       ))}

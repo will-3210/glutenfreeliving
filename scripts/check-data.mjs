@@ -4,28 +4,29 @@ import fs from 'fs'
 const data = JSON.parse(fs.readFileSync('./gfl_data.json', 'utf8'))
 const articles = data.articles
 
-// Find recipes WITH ingredients and check their structure
-const withIngredients = articles.filter(a => a.is_recipe && a.ingredients?.length > 0)
-const sample = withIngredients[0]
-console.log('=== SAMPLE WITH INGREDIENTS ===')
-console.log('Title:', sample?.title)
-console.log('Ingredients:', sample?.ingredients?.slice(0, 8))
-console.log('Steps:', sample?.steps)
-console.log('Body paras:', sample?.body_paras?.slice(0, 3))
+// Find the basic gluten-free diet article
+const basic = articles.find(a => a.title?.toLowerCase().includes('basic gluten-free diet'))
+console.log('=== BASIC GF DIET ===')
+console.log('Title:', basic?.title)
+console.log('URL:', basic?.url)
+console.log('is_recipe:', basic?.is_recipe)
+console.log('body_paras count:', basic?.body_paras?.length)
+basic?.body_paras?.forEach((p, i) => console.log(`  [${i}]: ${p.slice(0, 150)}`))
+console.log('All keys:', basic ? Object.keys(basic) : 'NOT FOUND')
 
-// Check ALL keys available on articles
-const allKeys = new Set()
-articles.slice(0, 200).forEach(a => Object.keys(a).forEach(k => allKeys.add(k)))
-console.log('\nAll keys in data:', [...allKeys].sort().join(', '))
+// Sample of article URLs to understand scraper coverage
+console.log('\n=== SAMPLE ARTICLE URLS ===')
+articles
+  .filter(a => a.url?.includes('gluten-free-foods'))
+  .slice(0, 10)
+  .forEach(a => console.log(`  ${a.url?.slice(40, 100)} | paras: ${a.body_paras?.length}`))
 
-// Find any item with steps
-const withSteps = articles.find(a => a.steps?.length > 0)
-console.log('\nAny with steps?', withSteps ? withSteps.title : 'NONE')
+// How many articles have rich content (more than 5 paras)
+const rich = articles.filter(a => a.body_paras?.length > 5)
+const total = articles.length
+console.log(`\n${rich.length}/${total} articles have >5 paragraphs`)
 
-// Check a recipe with lots of ingredients
-const richIngredient = withIngredients.sort((a,b) => b.ingredients.length - a.ingredients.length)[0]
-console.log('\n=== RICHEST INGREDIENT RECIPE ===')
-console.log('Title:', richIngredient?.title)
-console.log('Ingredients count:', richIngredient?.ingredients?.length)
-console.log('Ingredients:', richIngredient?.ingredients?.slice(0, 10))
-console.log('Body paras:', richIngredient?.body_paras?.slice(0, 3).map(p => p.slice(0,80)))
+// Find the richest articles by para count
+const top5 = articles.sort((a,b) => (b.body_paras?.length||0) - (a.body_paras?.length||0)).slice(0,5)
+console.log('\n=== TOP 5 BY PARAGRAPH COUNT ===')
+top5.forEach(a => console.log(`  "${a.title?.slice(0,60)}" — ${a.body_paras?.length} paras`))
