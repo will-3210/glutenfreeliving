@@ -23,11 +23,38 @@ type Props = {
   className?: string
 }
 
+// Decode HTML entities stored as literal text in the DB
+function decodeEntities(text: string): string {
+  return text
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&#39;/g, "'")
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&ndash;/g, '–')
+    .replace(/&mdash;/g, '—')
+    .replace(/&lsquo;/g, '\u2018')
+    .replace(/&rsquo;/g, '\u2019')
+    .replace(/&ldquo;/g, '\u201C')
+    .replace(/&rdquo;/g, '\u201D')
+    .replace(/&hellip;/g, '…')
+    .replace(/&trade;/g, '™')
+    .replace(/&reg;/g, '®')
+    .replace(/&copy;/g, '©')
+    // Numeric decimal: &#8217; → '
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(parseInt(n)))
+    // Numeric hex: &#x2019; → '
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, n) => String.fromCharCode(parseInt(n, 16)))
+}
+
 function RenderNode({ node }: { node: Node }): React.ReactElement | null {
   // Text node — explicit type or has text without children
   if (node.type === 'text' || (node.text !== undefined && !node.children)) {
     if (!node.text) return <>{''}</>
-    let el: React.ReactElement = <>{node.text}</>
+    const decoded = decodeEntities(node.text)
+    let el: React.ReactElement = <>{decoded}</>
     if (node.bold) el = <strong>{el}</strong>
     if (node.italic) el = <em>{el}</em>
     if (node.underline) el = <u>{el}</u>
@@ -68,7 +95,11 @@ function RenderNode({ node }: { node: Node }): React.ReactElement | null {
     case 'link': {
       const href = node.fields?.url || '#'
       return (
-        <a href={href} target={node.fields?.newTab ? '_blank' : undefined} rel={node.fields?.newTab ? 'noopener noreferrer' : undefined}>
+        <a
+          href={href}
+          target={node.fields?.newTab ? '_blank' : undefined}
+          rel={node.fields?.newTab ? 'noopener noreferrer' : undefined}
+        >
           {children}
         </a>
       )
@@ -88,7 +119,7 @@ function RenderNode({ node }: { node: Node }): React.ReactElement | null {
 
     default:
       if (children?.length) return <>{children}</>
-      if (node.text) return <>{node.text}</>
+      if (node.text) return <>{decodeEntities(node.text)}</>
       return null
   }
 }
@@ -106,7 +137,7 @@ export default function RichText({ content, className }: Props) {
       'prose-ul:my-4 prose-ul:pl-6 prose-li:my-1',
       'prose-ol:my-4 prose-ol:pl-6',
       'prose-li:text-stone-700',
-      'prose-blockquote:border-l-4 prose-blockquote:border-sage-300 prose-blockquote:pl-4 prose-blockquote:italic',
+      'prose-blockquote:border-l-4 prose-blockquote:border-stone-300 prose-blockquote:pl-4 prose-blockquote:italic',
       'prose-a:text-[var(--color-sage-700)] prose-a:underline',
       'prose-hr:my-8',
       className
